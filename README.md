@@ -95,7 +95,7 @@ sudo reboot
 # 2. get the code
 cd ~
 git clone https://github.com/shravaniadat/SmartCart.git
-cd SmartCart          # (until the PR is merged: git checkout smartcart-integration)
+cd SmartCart
 
 # 3. configure
 cp .env.example .env
