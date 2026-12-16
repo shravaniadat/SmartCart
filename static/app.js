@@ -4,7 +4,7 @@ const POLL_MS = 2000;
 const money = (n) => '₹' + Number(n || 0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
 const grams = (g) => g === null || g === undefined ? '-' : (Math.abs(g) >= 1000 ? (g/1000).toFixed(2) + ' kg' : Math.round(g) + ' g');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const iconByZone = {entrance:'↳',produce:'✿',dairy:'♧',pantry:'▥',snacks:'◈',beverages:'◖',care:'✦',home:'⌂',checkout:'↗'};
+const iconByZone = {entrance:'door',produce:'leaf',dairy:'milk',pantry:'basket',snacks:'cookie',beverages:'cup',care:'sparkle',home:'home',checkout:'card'};
 let toastTimer;
 function toast(message,isError=false){const el=$('#toast');if(!el)return;el.textContent=message;el.classList.toggle('error',isError);el.classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('visible'),4500);}
 async function api(url, options={}){
@@ -19,7 +19,8 @@ async function api(url, options={}){
 }
 function mutate(url, body={}){return api(url,{method:'POST',body});}
 function setHTML(el,html){if(el && el.dataset.content!==html){el.innerHTML=html;el.dataset.content=html;}}
-function live(ok){const d=$('#live-dot'),t=$('#live-text');if(!d)return;d.classList.toggle('offline',!ok);t.textContent=ok?'LIVE · LOCAL NETWORK':'OFFLINE · RETRYING';}
+function live(ok){const d=$('#live-dot'),t=$('#live-text');if(!d)return;d.classList.toggle('offline',!ok);t.textContent=ok?'Live · local network':'Offline · retrying';}
+const ico=(name,cls='i')=>`<svg class="${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 function poll(fn){const run=()=>fn().then(()=>live(true)).catch(e=>{live(false);console.warn(e.message);});run();setInterval(run,POLL_MS);}
 function timeText(d){if(!d)return '';const parsed=new Date(d);return isNaN(parsed)?d:parsed.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});}
 function dateText(d){if(!d)return '';const parsed=new Date(d);return isNaN(parsed)?d:parsed.toLocaleString([],{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});}
@@ -31,9 +32,9 @@ function drawMap(container,zones,products,carts,selectedCart=null){
     const here=carts.filter(c=>c.zone===zone.id);
     const active=selectedCart ? here.some(c=>c.id===selectedCart) : here.length>0;
     const labels=(pByZone[zone.id]||[]).slice(0,2).map(esc).join(' · ') || (zone.id==='checkout'?'Pay & exit':zone.id==='entrance'?'Start here':'Browse section');
-    const markers=here.filter(c=>!selectedCart || c.id===selectedCart).map(c=>`<span class="map-marker" title="${esc(c.id)}">🛒 ${esc(selectedCart?'YOU':c.id.replace('CART-',''))}</span>`).join('');
+    const markers=here.filter(c=>!selectedCart || c.id===selectedCart).map(c=>`<span class="map-marker" title="${esc(c.id)}">${ico('cart')}${esc(selectedCart?'YOU':c.id.replace('CART-',''))}</span>`).join('');
     return `<div class="map-zone ${active?'active':''}" data-zone="${esc(zone.id)}">
-      <span class="zone-symbol">${iconByZone[zone.id]||'□'}</span>
+      <span class="zone-symbol">${ico(iconByZone[zone.id]||'grid')}</span>
       <div class="map-markers">${markers}</div>
       <div><div class="zone-title">${esc(zone.name)}</div><div class="zone-products" title="${esc((pByZone[zone.id]||[]).join(', '))}">${labels}</div></div>
     </div>`;
@@ -43,9 +44,10 @@ function drawMap(container,zones,products,carts,selectedCart=null){
 function setSelect(id,options,selected){const e=$(id);if(!e)return;const current=selected ?? e.value;const html=options.map(o=>`<option value="${esc(o.value)}">${esc(o.label)}</option>`).join('');if(e.dataset.html!==html){e.innerHTML=html;e.dataset.html=html;}if(options.some(o=>String(o.value)===String(current)))e.value=current;}
 function weightText(w){
   if(!w || w.status==='no_scale')return null;
-  if(w.status==='settling')return {cls:'settling',text:'⚖ Weighing… keep the cart still'};
-  if(w.status==='mismatch')return {cls:'mismatch',text:`⚠ Weight mismatch – please rescan. Measured ${grams(w.measured)}, expected ${grams(w.expected)}.`};
-  return {cls:'ok',text:`✓ Weight verified · ${grams(w.measured)} (expected ${grams(w.expected)})`};
+  const nums=`Measured ${grams(w.measured)} · expected ${grams(w.expected)}`;
+  if(w.status==='settling')return {cls:'settling',icon:'scale',title:'Weighing… keep the cart still',detail:nums};
+  if(w.status==='mismatch')return {cls:'mismatch',icon:'alert',title:'Weight mismatch – please rescan your items',detail:nums};
+  return {cls:'ok',icon:'check-circle',title:'Weight verified',detail:nums};
 }
 
 /* ------------------------------------------------------------ customer */
@@ -61,14 +63,17 @@ async function refreshCustomer(){
   $('#subtotal').textContent=money(c.total);
   $('#bill-total').textContent=money(c.total);
   let html;
-  if(c.count===0){html='<div class="empty-state"><div class="empty-icon">◌</div><strong>Your cart is waiting</strong><p>Scan an RFID tag to get started.</p></div>';}
-  else html=c.summary.map(i=>`<div class="cart-item"><span class="product-emoji">${esc(i.emoji)}</span><div><div class="cart-name">${esc(i.name)}</div><div class="cart-sub">${i.qty} × ${money(i.price)}</div></div><div class="cart-amount">${money(i.qty*i.price)}</div></div>`).join('');
+  if(c.count===0){html=`<div class="empty-state"><div class="empty-icon">${ico('rfid')}</div><strong>Your cart is empty</strong><p>Scan an RFID-tagged product to add it.</p></div>`;}
+  else html=c.summary.map(i=>`<div class="cart-item"><span class="product-emoji" aria-hidden="true">${esc(i.emoji)}</span><div class="cart-info"><div class="cart-name">${esc(i.name)}</div><div class="cart-sub"><span class="qty">×${i.qty}</span>${money(i.price)} each</div></div><div class="cart-amount">${money(i.qty*i.price)}</div></div>`).join('');
   setHTML($('#cart-items'),html);
   const wb=$('#weight-banner'), wt=weightText(c.weight);
-  wb.hidden=!wt; if(wt){wb.className='weight-banner '+wt.cls; wb.textContent=wt.text;}
+  wb.hidden=!wt; if(wt){wb.className='weight-banner '+wt.cls; setHTML(wb,`<strong>${ico(wt.icon,'i i-sm')}${esc(wt.title)}</strong><span class="wb-detail">${esc(wt.detail)}</span>`);}
+  const [rText,rCls]=c.order?['Awaiting payment check','tag-warning']:!data.reader_here?['Reader is on another cart','tag-muted']:data.demo?['Demo reader','tag-info']:data.scanner_ready?['Reader ready','tag-good']:['Waiting for reader','tag-bad'];
+  const rc=$('#reader-chip'); rc.textContent=rText; rc.className='tag '+rCls;
+  if(c.count===0)$('#checkout-error').hidden=true;
   drawMap($('#customer-map'),data.zones,data.products,[c],c.id);
   $('#checkout-btn').disabled=c.count===0;
-  $('#checkout-btn').innerHTML=c.order?'View payment QR <span>↗</span>':'Checkout &amp; generate QR <span>↗</span>';
+  setHTML($('#checkout-btn'),c.order?`${ico('qr')}View payment QR`:`Checkout &amp; pay ${ico('arrow-right')}`);
   $('#cart-status').textContent=c.order?`Order ${c.order.id} awaiting manager payment verification.`:
     (!data.reader_here?'The RFID reader is assigned to another cart right now.':data.demo?'Demo mode: scans are simulated from the Manager portal.':!data.scanner_ready?'Waiting for RFID reader…':'Ready for RFID scanning');
   if(openOrder && !c.order && !$('#checkout-modal').hidden){$('#payment-done').hidden=false;openOrder=null;}
@@ -79,7 +84,8 @@ function openModal(payment){
   $('#payment-message').textContent=payment.message;$('#demo-qr-label').hidden=payment.configured;$('#payment-done').hidden=true;$('#checkout-modal').hidden=false;
 }
 function initCustomer(){
-  $('#checkout-btn').addEventListener('click',async()=>{try{const out=await mutate(`/api/customer/${encodeURIComponent(cartId)}/checkout`);openModal(out.payment);await refreshCustomer();}catch(e){toast(e.message,true)}});
+  const checkoutError=(msg)=>{const el=$('#checkout-error');el.hidden=!msg;el.textContent=msg||'';};
+  $('#checkout-btn').addEventListener('click',async()=>{checkoutError('');try{const out=await mutate(`/api/customer/${encodeURIComponent(cartId)}/checkout`);openModal(out.payment);await refreshCustomer();}catch(e){checkoutError(e.message);toast(e.message,true)}});
   $('#clear-btn').addEventListener('click',async()=>{if(!latestCustomer||(!latestCustomer.count&&!latestCustomer.order))return toast('Cart is already empty');
     if(!confirm('Clear this cart? Scanned products will return to available stock and any pending checkout will be cancelled.'))return;
     try{await mutate(`/api/customer/${encodeURIComponent(cartId)}/clear`);$('#checkout-modal').hidden=true;await refreshCustomer();toast('Cart cleared; stock restored.');}catch(e){toast(e.message,true)}});
@@ -92,15 +98,15 @@ function initCustomer(){
 }
 
 /* ------------------------------------------------------------ shared event feed */
-const EVENT_ICON={scan:'↳',unknown:'?',out_of_stock:'∅',weight_mismatch:'⚖',weight_ok:'⚖',paid:'✓',register:'+',unregister:'−',reactivate:'↻',registration:'◎',blocked:'⊘',checkout:'₹',clear:'⌫',location:'⌖',reader:'◉',restock:'▲',product:'▦',scale:'⚖'};
+const EVENT_ICON={scan:'rfid',unknown:'help',out_of_stock:'ban',weight_mismatch:'scale',weight_ok:'scale',paid:'check',register:'tag',unregister:'trash',reactivate:'refresh',registration:'tag',blocked:'ban',checkout:'card',clear:'x',location:'pin',reader:'rfid',restock:'plus',product:'box',scale:'scale'};
 const ALERT_TYPES=['unknown','out_of_stock','weight_mismatch','blocked'];
 const GOOD_TYPES=['paid','register','weight_ok','reactivate'];
 function eventHTML(events,max=12){
   return events.slice(0,max).map(ev=>{
     const c=ALERT_TYPES.includes(ev.type)?'alert':GOOD_TYPES.includes(ev.type)?'good':'';
-    const afford=ev.type==='unknown'&&ev.tag_uid?` <button class="mini-use-tag" data-uid="${esc(ev.tag_uid)}" title="Prefill registration field">Register ↗</button>`:'';
-    return `<div class="event-row ${c}"><div class="event-icon ${c}">${EVENT_ICON[ev.type]||'•'}</div><div><div class="event-title">${esc(ev.message)}${afford}</div><div class="event-time">${esc(timeText(ev.created_at))} · ${esc(ev.type.replace(/_/g,' '))}</div></div></div>`;
-  }).join('') || '<p class="small-muted">No activity recorded yet. Try scanning an RFID tag.</p>';
+    const afford=ev.type==='unknown'&&ev.tag_uid?` <button class="mini-use-tag" data-uid="${esc(ev.tag_uid)}" title="Prefill registration field">${ico('tag','i i-sm')}Register</button>`:'';
+    return `<div class="event-row ${c}"><div class="event-icon ${c}">${ico(EVENT_ICON[ev.type]||'info')}</div><div><div class="event-title">${esc(ev.message)}${afford}</div><div class="event-time">${esc(timeText(ev.created_at))} · ${esc(ev.type.replace(/_/g,' '))}</div></div></div>`;
+  }).join('') || '<p class="small-muted">No activity yet. Scans and alerts appear here as they happen.</p>';
 }
 
 /* ------------------------------------------------------------ admin */
@@ -108,6 +114,7 @@ let adminState=null, regTimer=null;
 const synced={};  // last server value per control, so polling never overrides what the user is choosing
 function changed(key,value){if(synced[key]===value)return false;synced[key]=value;return true;}
 const BADGE={ok:'tag-good',demo:'tag-info',off:'tag-muted',error:'tag-bad'};
+const HW_ICON={rfid:'rfid',scale:'scale',lcd:'screen',speaker:'speaker'};
 function renderAdmin(data){
   adminState=data;
   $('#admin-carts').textContent=data.carts.length;
@@ -115,7 +122,7 @@ function renderAdmin(data){
   $('#admin-pending').textContent=data.carts.filter(c=>c.order).length;
   $('#admin-unknown').textContent=data.events.filter(e=>ALERT_TYPES.includes(e.type)).length;
   drawMap($('#admin-map'),data.zones,data.products,data.carts);
-  setHTML($('#hw-grid'),Object.values(data.hardware).map(h=>`<div class="hw-item"><span class="tag ${BADGE[h.state]||'tag-warning'}">${esc(h.state.toUpperCase())}</span><div><strong>${esc(h.name)}</strong><small>${esc(h.detail)}</small></div></div>`).join(''));
+  setHTML($('#hw-grid'),Object.entries(data.hardware).map(([k,h])=>`<div class="hw-item"><span class="hw-icon">${ico(HW_ICON[k]||'box')}</span><div class="hw-body"><div class="hw-top"><strong>${esc(h.name)}</strong><span class="tag ${BADGE[h.state]||'tag-warning'}">${esc(h.state.toUpperCase())}</span></div><small>${esc(h.detail)}</small></div></div>`).join(''));
   if(changed('muted',data.muted))$('#mute-toggle').checked=data.muted;
   const rs=data.hardware.rfid;
   $('#reader-status').textContent=data.demo?'Demo mode':rs.state==='ok'?'RFID online':'RFID offline';
@@ -143,7 +150,7 @@ function renderAdmin(data){
   if(data.demo && changed('follow',data.scale.demo_follow))$('#demo-follow').checked=data.scale.demo_follow;
   renderTags();
   setHTML($('#admin-events'),eventHTML(data.events,14));
-  setHTML($('#pending-orders'),data.carts.filter(c=>c.order).map(c=>`<div class="pending-row ${c.order.weight_flag?'flagged':''}"><div><strong>${esc(c.id)} · ${money(c.order.amount)}</strong><small>${esc(c.order.id)} — ${c.count} item(s) · payment not verified</small>${c.order.weight_flag?'<small class="warn-text">⚠ Weight mismatch at checkout – inspect the cart</small>':''}</div><button class="btn btn-outline verify-btn" data-order="${esc(c.order.id)}">Verify payment</button></div>`).join('')||'<p class="small-muted">No payments awaiting verification.</p>');
+  setHTML($('#pending-orders'),data.carts.filter(c=>c.order).map(c=>`<div class="pending-row ${c.order.weight_flag?'flagged':''}"><div><strong>${esc(c.id)} · ${money(c.order.amount)}</strong><small>${esc(c.order.id)} — ${c.count} item(s) · payment not verified</small>${c.order.weight_flag?'<small class="warn-text">Weight mismatch at checkout – inspect the cart</small>':''}</div><button class="btn btn-primary btn-sm verify-btn" data-order="${esc(c.order.id)}">${ico('check')}Verify payment</button></div>`).join('')||'<p class="small-muted">No payments waiting for verification.</p>');
 }
 function renderTags(){
   if(!adminState)return;
@@ -151,9 +158,9 @@ function renderTags(){
   const tags=adminState.tags.filter(t=>!q||[t.uid,t.product_name,t.sku].some(x=>String(x).toLowerCase().includes(q)));
   $('#tag-count').textContent=adminState.tags.length;
   setHTML($('#tag-rows'),tags.map(t=>{
-    const status=t.in_cart?`<span class="stock-label low">In ${esc(t.in_cart)}</span>`:t.status==='sold'?'<span class="stock-label out">Sold</span>':'<span class="stock-label ok">Active</span>';
-    const re=t.status==='sold'?`<button class="btn btn-outline btn-sm" data-act="reactivate" data-uid="${esc(t.uid)}">Re-activate</button>`:'';
-    return `<tr><td class="mono">${esc(t.uid)}</td><td>${esc(t.emoji)} ${esc(t.product_name)}</td><td>${esc(t.sku)}</td><td>${status}</td><td>${esc(dateText(t.registered_at))}</td><td class="actions">${re}<button class="btn btn-ghost btn-sm danger" data-act="remove" data-uid="${esc(t.uid)}">Remove</button></td></tr>`;
+    const status=t.in_cart?`<span class="stock-label low" title="Locked while in a cart">In ${esc(t.in_cart)}</span>`:t.status==='sold'?'<span class="stock-label out">Sold</span>':'<span class="stock-label ok">Active</span>';
+    const re=t.status==='sold'?`<button class="btn btn-outline btn-sm" data-act="reactivate" data-uid="${esc(t.uid)}">${ico('refresh')}Re-activate</button>`:'';
+    return `<tr><td class="mono">${esc(t.uid)}</td><td>${esc(t.emoji)} ${esc(t.product_name)}</td><td>${esc(t.sku)}</td><td>${status}</td><td>${esc(dateText(t.registered_at))}</td><td class="actions">${re}<button class="btn btn-ghost btn-sm danger" data-act="remove" data-uid="${esc(t.uid)}" title="${t.in_cart?'In a cart right now – remove it from the cart first':'Remove this tag'}">${ico('trash')}Remove</button></td></tr>`;
   }).join('')||`<tr><td colspan="6" class="small-muted">${q?'No tags match your search.':'No RFID tags registered yet.'}</td></tr>`);
 }
 async function refreshAdmin(){renderAdmin(await api('/api/admin/state'));}
@@ -217,8 +224,8 @@ function renderInventory(data){
   const showing=ps.filter(p=>[p.name,p.sku,p.category,p.zone].some(x=>String(x).toLowerCase().includes(filter)));
   setHTML($('#inventory-table-body'),showing.map(p=>{
     const s=p.available<=0?'out':p.available<=5?'low':'ok';const label=s==='out'?'Out of stock':s==='low'?'Low stock':'In stock';
-    return `<tr class="row-${s}"><td><div class="table-product"><span class="product-emoji">${esc(p.emoji)}</span><div>${esc(p.name)}<small>${esc(p.category)}</small></div></div></td><td>${esc(p.sku)}</td><td>${esc(data.zones.find(z=>z.id===p.zone)?.name||p.zone)}</td><td class="numeric">${money(p.price)}</td><td class="numeric">${p.on_hand}</td><td class="numeric reserved">${p.reserved}</td><td class="numeric positive">${p.available}</td><td class="numeric">${p.active_tags}</td><td class="numeric">${p.weight_g?grams(p.weight_g)+' <small>±'+p.tolerance_pct+'%</small>':'<small>—</small>'}</td><td><span class="stock-label ${s}">${label}</span></td><td><button class="btn btn-ghost btn-sm edit-btn" data-id="${p.id}">Edit</button></td></tr>`;
-  }).join('') || '<tr><td colspan="11">No matching products</td></tr>');
+    return `<tr class="row-${s}"><td><div class="table-product"><span class="product-emoji">${esc(p.emoji)}</span><div>${esc(p.name)}<small>${esc(p.category)}</small></div></div></td><td>${esc(p.sku)}</td><td>${esc(data.zones.find(z=>z.id===p.zone)?.name||p.zone)}</td><td class="numeric">${money(p.price)}</td><td class="numeric">${p.on_hand}</td><td class="numeric reserved">${p.reserved}</td><td class="numeric positive">${p.available}</td><td class="numeric">${p.active_tags}</td><td class="numeric">${p.weight_g?grams(p.weight_g):'<small>not checked</small>'}</td><td class="numeric">${p.weight_g?'±'+p.tolerance_pct+'%':'<small>—</small>'}</td><td><span class="stock-label ${s}">${label}</span></td><td class="actions"><button class="btn btn-ghost btn-sm edit-btn" data-id="${p.id}">${ico('edit')}Edit</button></td></tr>`;
+  }).join('') || '<tr><td colspan="12" class="small-muted">No products match your search.</td></tr>');
   $('#inventory-rowcount').textContent=`Showing ${showing.length} of ${ps.length} products`;
   setSelect('#product-zone',data.zones.map(z=>({value:z.id,label:z.name})),null);
   setSelect('#restock-product',ps.map(p=>({value:p.id,label:`${p.name} (available: ${p.available})`})),null);
