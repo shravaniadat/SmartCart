@@ -17,11 +17,23 @@ async function api(url, options={}){
   if(!r.ok)throw Error(data.error || data.message || `Request failed (${r.status})`);
   return data;
 }
-function mutate(url, body={}){return api(url,{method:'POST',body});}
+let writes=0;  // bumped when a change is sent and when it settles, so polls overlapping a change are recognised as stale
+function mutate(url, body={}){writes++;return api(url,{method:'POST',body}).finally(()=>{writes++;});}
 function setHTML(el,html){if(el && el.dataset.content!==html){el.innerHTML=html;el.dataset.content=html;}}
 function live(ok){const d=$('#live-dot'),t=$('#live-text');if(!d)return;d.classList.toggle('offline',!ok);t.textContent=ok?'Live · local network':'Offline · retrying';}
 const ico=(name,cls='i')=>`<svg class="${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
-function poll(fn){const run=()=>fn().then(()=>live(true)).catch(e=>{live(false);console.warn(e.message);});run();setInterval(run,POLL_MS);}
+// Fetch url every POLL_MS and render it. A response is dropped (the next poll brings fresh data) when a newer
+// response is already on screen, or when a change was sent or finished after it was requested: such a response can predate
+// the change and would reset controls the user just set (reader cart, mute, demo follow).
+function poll(url,render){
+  let sent=0,shown=0;
+  const run=async()=>{
+    const id=++sent, w=writes;
+    try{const data=await api(url);live(true);if(id<shown||w!==writes)return;shown=id;render(data);}
+    catch(e){live(false);console.warn(e.message);}
+  };
+  run();setInterval(run,POLL_MS);
+}
 function timeText(d){if(!d)return '';const parsed=new Date(d);return isNaN(parsed)?d:parsed.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});}
 function dateText(d){if(!d)return '';const parsed=new Date(d);return isNaN(parsed)?d:parsed.toLocaleString([],{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});}
 function drawMap(container,zones,products,carts,selectedCart=null){
@@ -53,8 +65,9 @@ function weightText(w){
 /* ------------------------------------------------------------ customer */
 const cartId=document.body.dataset.cart;
 let latestCustomer=null, openOrder=null;
-async function refreshCustomer(){
-  const data=await api(`/api/customer/${encodeURIComponent(cartId)}`);
+const customerUrl=()=>`/api/customer/${encodeURIComponent(cartId)}`;
+async function refreshCustomer(){renderCustomer(await api(customerUrl()));}
+function renderCustomer(data){
   const c=data.cart;latestCustomer=c;
   $('#your-location').textContent=c.zone_name;
   $('#item-count').textContent=`${c.count} item${c.count===1?'':'s'}`;
@@ -94,7 +107,7 @@ function initCustomer(){
   $('#payment-close').addEventListener('click',close);
   $('#checkout-modal').addEventListener('click',(e)=>{if(e.target===$('#checkout-modal'))close();});
   document.addEventListener('keydown',e=>{if(e.key==='Escape')close();});
-  poll(refreshCustomer);
+  poll(customerUrl(),renderCustomer);
 }
 
 /* ------------------------------------------------------------ shared event feed */
@@ -185,7 +198,8 @@ async function demoScan(uid){
   await refreshAdmin().catch(()=>{});
 }
 function initAdmin(){
-  $('#reader-form').addEventListener('submit',async e=>{e.preventDefault();try{await mutate('/api/admin/reader-cart',{cart_id:$('#reader-cart').value});toast('Reader assigned to '+$('#reader-cart').value);await refreshAdmin();}catch(err){toast(err.message,true)}});
+  // After a change succeeds, record the user's value as synced so the follow-up refresh does not reset the control.
+  $('#reader-form').addEventListener('submit',async e=>{e.preventDefault();const id=$('#reader-cart').value;try{await mutate('/api/admin/reader-cart',{cart_id:id});synced.reader=id;toast('Reader assigned to '+id);await refreshAdmin();}catch(err){toast(err.message,true)}});
   $('#location-form').addEventListener('submit',async e=>{e.preventDefault();try{await mutate('/api/admin/cart-location',{cart_id:$('#location-cart').value,zone:$('#location-zone').value});toast('Reported cart location updated');await refreshAdmin();}catch(err){toast(err.message,true)}});
   $('#register-form').addEventListener('submit',async e=>{e.preventDefault();try{const r=await mutate('/api/admin/register',{uid:$('#register-uid').value.trim(),product_id:Number($('#register-product').value)});$('#register-uid').value='';regStatus('');toast(r.message);await refreshAdmin();}catch(err){toast(err.message,true)}});
   $('#scan-register-btn').addEventListener('click',startScanRegister);
@@ -202,13 +216,13 @@ function initAdmin(){
   $('#pending-orders').addEventListener('click',async e=>{const b=e.target.closest('.verify-btn');if(!b)return;const id=b.dataset.order;
     if(!confirm(`ONLY mark ${id} paid if you independently confirmed the payment in your actual merchant account or cash receipt. Has payment been verified?`))return;
     try{await mutate('/api/admin/confirm-payment',{order_id:id,verified:true});toast('Payment confirmed; sale completed and stock finalized');await refreshAdmin();}catch(err){toast(err.message,true)}});
-  $('#mute-toggle').addEventListener('change',async e=>{try{const r=await mutate('/api/admin/mute',{muted:e.target.checked});toast(r.muted?'Speaker muted':'Speaker unmuted');}catch(err){toast(err.message,true)}});
+  $('#mute-toggle').addEventListener('change',async e=>{try{const r=await mutate('/api/admin/mute',{muted:e.target.checked});synced.muted=r.muted;toast(r.muted?'Speaker muted':'Speaker unmuted');}catch(err){toast(err.message,true)}});
   $('#tare-btn').addEventListener('click',async()=>{if(!confirm('Tare now? The cart/basket must be EMPTY.'))return;try{const r=await mutate('/api/admin/scale/tare');toast(r.message);}catch(err){toast(err.message,true)}});
   $('#calibrate-form').addEventListener('submit',async e=>{e.preventDefault();try{const r=await mutate('/api/admin/scale/calibrate',{known_g:Number($('#cal-grams').value)});toast(r.message);}catch(err){toast(err.message,true)}});
-  $('#demo-follow').addEventListener('change',async e=>{try{await mutate('/api/admin/scale/demo',{follow:e.target.checked});toast(e.target.checked?'Fake scale follows expected weight':'Fake scale holds its weight');await refreshAdmin();}catch(err){toast(err.message,true)}});
+  $('#demo-follow').addEventListener('change',async e=>{try{const r=await mutate('/api/admin/scale/demo',{follow:e.target.checked});synced.follow=r.follow;toast(r.follow?'Fake scale follows expected weight':'Fake scale holds its weight');await refreshAdmin();}catch(err){toast(err.message,true)}});
   $('#demo-weight-form').addEventListener('submit',async e=>{e.preventDefault();try{await mutate('/api/admin/scale/demo',{grams:Number($('#demo-grams').value)});toast('Fake weight set');await refreshAdmin();}catch(err){toast(err.message,true)}});
   $('#demo-mismatch').addEventListener('click',async()=>{const exp=(adminState&&adminState.weight.expected)||0;try{await mutate('/api/admin/scale/demo',{grams:exp+500});toast(`Fake weight set to ${grams(exp+500)} – mismatch in ~2 s`);await refreshAdmin();}catch(err){toast(err.message,true)}});
-  poll(refreshAdmin);
+  poll('/api/admin/state',renderAdmin);
 }
 
 /* ------------------------------------------------------------ inventory */
@@ -246,7 +260,7 @@ function initInventory(){
   $('#edit-product').addEventListener('change',fillEdit);
   $('#edit-form').addEventListener('submit',async e=>{e.preventDefault();try{await mutate(`/api/inventory/product/${$('#edit-product').value}`,{price:$('#edit-price').value,weight_g:$('#edit-weight').value,tolerance_pct:$('#edit-tol').value});toast('Product updated');await refreshInventory();}catch(err){toast(err.message,true)}});
   $('#inventory-table-body').addEventListener('click',e=>{const b=e.target.closest('.edit-btn');if(!b)return;$('#edit-product').value=b.dataset.id;fillEdit();$('#edit-panel').scrollIntoView({behavior:'smooth',block:'center'});$('#edit-price').focus({preventScroll:true});});
-  poll(refreshInventory);
+  poll('/api/inventory/state',renderInventory);
 }
 
 const page=document.body.dataset.page;
