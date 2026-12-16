@@ -154,7 +154,7 @@ label{display:flex;flex-direction:column;gap:6px;font-size:var(--fs-sm);font-wei
 .two-col .btn{justify-self:start}
 .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s3) var(--s4);align-items:end}
 .form-grid .form-submit{grid-column:1/-1;justify-self:start}
-.field-hint{font-weight:500;color:var(--faint)}
+.field-hint{margin-top:-4px;font-size:var(--fs-xs);font-weight:500;color:var(--faint)}
 .search-field{position:relative}
 .search-field .i{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--faint);pointer-events:none}
 .search-field input{padding-left:36px}
@@ -172,6 +172,7 @@ label{display:flex;flex-direction:column;gap:6px;font-size:var(--fs-sm);font-wei
 .mini-table th,.mini-table td{padding-left:10px;padding-right:10px}
 .inventory-table tbody tr:hover td,.mini-table tbody tr:hover td{background:#fbfcf9}
 .inventory-table td:first-child{color:var(--ink);font-weight:650}
+.inventory-table td{white-space:nowrap}
 .inventory-table .numeric,.mini-table .numeric,th.numeric{text-align:right}
 .numeric{font-variant-numeric:tabular-nums;font-weight:700}
 .positive{color:var(--green-700)!important}
@@ -393,7 +394,7 @@ label{display:flex;flex-direction:column;gap:6px;font-size:var(--fs-sm);font-wei
   .stat{padding:10px 12px;gap:10px;border-radius:var(--r)}
   .stat-icon{width:34px;height:34px}
   .stat-value{font-size:var(--fs-lg)}
-  .side-stack,.right-stack{display:flex}
+  .side-stack,.right-stack{display:flex;align-items:stretch}
   .hw-grid{grid-template-columns:minmax(0,1fr)}
   .register-grid,.two-col,.form-grid{grid-template-columns:minmax(0,1fr)}
   .register-grid{padding:var(--s3)}
