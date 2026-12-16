@@ -98,15 +98,15 @@ function initCustomer(){
 }
 
 /* ------------------------------------------------------------ shared event feed */
-const EVENT_ICON={scan:'↳',unknown:'?',out_of_stock:'∅',weight_mismatch:'⚖',weight_ok:'⚖',paid:'✓',register:'+',unregister:'−',reactivate:'↻',registration:'◎',blocked:'⊘',checkout:'₹',clear:'⌫',location:'⌖',reader:'◉',restock:'▲',product:'▦',scale:'⚖'};
+const EVENT_ICON={scan:'rfid',unknown:'help',out_of_stock:'ban',weight_mismatch:'scale',weight_ok:'scale',paid:'check',register:'tag',unregister:'trash',reactivate:'refresh',registration:'tag',blocked:'ban',checkout:'card',clear:'x',location:'pin',reader:'rfid',restock:'plus',product:'box',scale:'scale'};
 const ALERT_TYPES=['unknown','out_of_stock','weight_mismatch','blocked'];
 const GOOD_TYPES=['paid','register','weight_ok','reactivate'];
 function eventHTML(events,max=12){
   return events.slice(0,max).map(ev=>{
     const c=ALERT_TYPES.includes(ev.type)?'alert':GOOD_TYPES.includes(ev.type)?'good':'';
-    const afford=ev.type==='unknown'&&ev.tag_uid?` <button class="mini-use-tag" data-uid="${esc(ev.tag_uid)}" title="Prefill registration field">Register ↗</button>`:'';
-    return `<div class="event-row ${c}"><div class="event-icon ${c}">${EVENT_ICON[ev.type]||'•'}</div><div><div class="event-title">${esc(ev.message)}${afford}</div><div class="event-time">${esc(timeText(ev.created_at))} · ${esc(ev.type.replace(/_/g,' '))}</div></div></div>`;
-  }).join('') || '<p class="small-muted">No activity recorded yet. Try scanning an RFID tag.</p>';
+    const afford=ev.type==='unknown'&&ev.tag_uid?` <button class="mini-use-tag" data-uid="${esc(ev.tag_uid)}" title="Prefill registration field">${ico('tag','i i-sm')}Register</button>`:'';
+    return `<div class="event-row ${c}"><div class="event-icon ${c}">${ico(EVENT_ICON[ev.type]||'info')}</div><div><div class="event-title">${esc(ev.message)}${afford}</div><div class="event-time">${esc(timeText(ev.created_at))} · ${esc(ev.type.replace(/_/g,' '))}</div></div></div>`;
+  }).join('') || '<p class="small-muted">No activity yet. Scans and alerts appear here as they happen.</p>';
 }
 
 /* ------------------------------------------------------------ admin */
@@ -114,6 +114,7 @@ let adminState=null, regTimer=null;
 const synced={};  // last server value per control, so polling never overrides what the user is choosing
 function changed(key,value){if(synced[key]===value)return false;synced[key]=value;return true;}
 const BADGE={ok:'tag-good',demo:'tag-info',off:'tag-muted',error:'tag-bad'};
+const HW_ICON={rfid:'rfid',scale:'scale',lcd:'screen',speaker:'speaker'};
 function renderAdmin(data){
   adminState=data;
   $('#admin-carts').textContent=data.carts.length;
@@ -121,7 +122,7 @@ function renderAdmin(data){
   $('#admin-pending').textContent=data.carts.filter(c=>c.order).length;
   $('#admin-unknown').textContent=data.events.filter(e=>ALERT_TYPES.includes(e.type)).length;
   drawMap($('#admin-map'),data.zones,data.products,data.carts);
-  setHTML($('#hw-grid'),Object.values(data.hardware).map(h=>`<div class="hw-item"><span class="tag ${BADGE[h.state]||'tag-warning'}">${esc(h.state.toUpperCase())}</span><div><strong>${esc(h.name)}</strong><small>${esc(h.detail)}</small></div></div>`).join(''));
+  setHTML($('#hw-grid'),Object.entries(data.hardware).map(([k,h])=>`<div class="hw-item"><span class="hw-icon">${ico(HW_ICON[k]||'box')}</span><div class="hw-body"><div class="hw-top"><strong>${esc(h.name)}</strong><span class="tag ${BADGE[h.state]||'tag-warning'}">${esc(h.state.toUpperCase())}</span></div><small>${esc(h.detail)}</small></div></div>`).join(''));
   if(changed('muted',data.muted))$('#mute-toggle').checked=data.muted;
   const rs=data.hardware.rfid;
   $('#reader-status').textContent=data.demo?'Demo mode':rs.state==='ok'?'RFID online':'RFID offline';
@@ -149,7 +150,7 @@ function renderAdmin(data){
   if(data.demo && changed('follow',data.scale.demo_follow))$('#demo-follow').checked=data.scale.demo_follow;
   renderTags();
   setHTML($('#admin-events'),eventHTML(data.events,14));
-  setHTML($('#pending-orders'),data.carts.filter(c=>c.order).map(c=>`<div class="pending-row ${c.order.weight_flag?'flagged':''}"><div><strong>${esc(c.id)} · ${money(c.order.amount)}</strong><small>${esc(c.order.id)} — ${c.count} item(s) · payment not verified</small>${c.order.weight_flag?'<small class="warn-text">⚠ Weight mismatch at checkout – inspect the cart</small>':''}</div><button class="btn btn-outline verify-btn" data-order="${esc(c.order.id)}">Verify payment</button></div>`).join('')||'<p class="small-muted">No payments awaiting verification.</p>');
+  setHTML($('#pending-orders'),data.carts.filter(c=>c.order).map(c=>`<div class="pending-row ${c.order.weight_flag?'flagged':''}"><div><strong>${esc(c.id)} · ${money(c.order.amount)}</strong><small>${esc(c.order.id)} — ${c.count} item(s) · payment not verified</small>${c.order.weight_flag?'<small class="warn-text">Weight mismatch at checkout – inspect the cart</small>':''}</div><button class="btn btn-primary btn-sm verify-btn" data-order="${esc(c.order.id)}">${ico('check')}Verify payment</button></div>`).join('')||'<p class="small-muted">No payments waiting for verification.</p>');
 }
 function renderTags(){
   if(!adminState)return;
@@ -157,9 +158,9 @@ function renderTags(){
   const tags=adminState.tags.filter(t=>!q||[t.uid,t.product_name,t.sku].some(x=>String(x).toLowerCase().includes(q)));
   $('#tag-count').textContent=adminState.tags.length;
   setHTML($('#tag-rows'),tags.map(t=>{
-    const status=t.in_cart?`<span class="stock-label low">In ${esc(t.in_cart)}</span>`:t.status==='sold'?'<span class="stock-label out">Sold</span>':'<span class="stock-label ok">Active</span>';
-    const re=t.status==='sold'?`<button class="btn btn-outline btn-sm" data-act="reactivate" data-uid="${esc(t.uid)}">Re-activate</button>`:'';
-    return `<tr><td class="mono">${esc(t.uid)}</td><td>${esc(t.emoji)} ${esc(t.product_name)}</td><td>${esc(t.sku)}</td><td>${status}</td><td>${esc(dateText(t.registered_at))}</td><td class="actions">${re}<button class="btn btn-ghost btn-sm danger" data-act="remove" data-uid="${esc(t.uid)}">Remove</button></td></tr>`;
+    const status=t.in_cart?`<span class="stock-label low" title="Locked while in a cart">In ${esc(t.in_cart)}</span>`:t.status==='sold'?'<span class="stock-label out">Sold</span>':'<span class="stock-label ok">Active</span>';
+    const re=t.status==='sold'?`<button class="btn btn-outline btn-sm" data-act="reactivate" data-uid="${esc(t.uid)}">${ico('refresh')}Re-activate</button>`:'';
+    return `<tr><td class="mono">${esc(t.uid)}</td><td>${esc(t.emoji)} ${esc(t.product_name)}</td><td>${esc(t.sku)}</td><td>${status}</td><td>${esc(dateText(t.registered_at))}</td><td class="actions">${re}<button class="btn btn-ghost btn-sm danger" data-act="remove" data-uid="${esc(t.uid)}" title="${t.in_cart?'In a cart right now – remove it from the cart first':'Remove this tag'}">${ico('trash')}Remove</button></td></tr>`;
   }).join('')||`<tr><td colspan="6" class="small-muted">${q?'No tags match your search.':'No RFID tags registered yet.'}</td></tr>`);
 }
 async function refreshAdmin(){renderAdmin(await api('/api/admin/state'));}
