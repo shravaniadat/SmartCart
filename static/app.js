@@ -4,7 +4,7 @@ const POLL_MS = 2000;
 const money = (n) => '₹' + Number(n || 0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
 const grams = (g) => g === null || g === undefined ? '-' : (Math.abs(g) >= 1000 ? (g/1000).toFixed(2) + ' kg' : Math.round(g) + ' g');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const iconByZone = {entrance:'↳',produce:'✿',dairy:'♧',pantry:'▥',snacks:'◈',beverages:'◖',care:'✦',home:'⌂',checkout:'↗'};
+const iconByZone = {entrance:'door',produce:'leaf',dairy:'milk',pantry:'basket',snacks:'cookie',beverages:'cup',care:'sparkle',home:'home',checkout:'card'};
 let toastTimer;
 function toast(message,isError=false){const el=$('#toast');if(!el)return;el.textContent=message;el.classList.toggle('error',isError);el.classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('visible'),4500);}
 async function api(url, options={}){
@@ -32,9 +32,9 @@ function drawMap(container,zones,products,carts,selectedCart=null){
     const here=carts.filter(c=>c.zone===zone.id);
     const active=selectedCart ? here.some(c=>c.id===selectedCart) : here.length>0;
     const labels=(pByZone[zone.id]||[]).slice(0,2).map(esc).join(' · ') || (zone.id==='checkout'?'Pay & exit':zone.id==='entrance'?'Start here':'Browse section');
-    const markers=here.filter(c=>!selectedCart || c.id===selectedCart).map(c=>`<span class="map-marker" title="${esc(c.id)}">🛒 ${esc(selectedCart?'YOU':c.id.replace('CART-',''))}</span>`).join('');
+    const markers=here.filter(c=>!selectedCart || c.id===selectedCart).map(c=>`<span class="map-marker" title="${esc(c.id)}">${ico('cart')}${esc(selectedCart?'YOU':c.id.replace('CART-',''))}</span>`).join('');
     return `<div class="map-zone ${active?'active':''}" data-zone="${esc(zone.id)}">
-      <span class="zone-symbol">${iconByZone[zone.id]||'□'}</span>
+      <span class="zone-symbol">${ico(iconByZone[zone.id]||'grid')}</span>
       <div class="map-markers">${markers}</div>
       <div><div class="zone-title">${esc(zone.name)}</div><div class="zone-products" title="${esc((pByZone[zone.id]||[]).join(', '))}">${labels}</div></div>
     </div>`;
@@ -44,9 +44,10 @@ function drawMap(container,zones,products,carts,selectedCart=null){
 function setSelect(id,options,selected){const e=$(id);if(!e)return;const current=selected ?? e.value;const html=options.map(o=>`<option value="${esc(o.value)}">${esc(o.label)}</option>`).join('');if(e.dataset.html!==html){e.innerHTML=html;e.dataset.html=html;}if(options.some(o=>String(o.value)===String(current)))e.value=current;}
 function weightText(w){
   if(!w || w.status==='no_scale')return null;
-  if(w.status==='settling')return {cls:'settling',text:'⚖ Weighing… keep the cart still'};
-  if(w.status==='mismatch')return {cls:'mismatch',text:`⚠ Weight mismatch – please rescan. Measured ${grams(w.measured)}, expected ${grams(w.expected)}.`};
-  return {cls:'ok',text:`✓ Weight verified · ${grams(w.measured)} (expected ${grams(w.expected)})`};
+  const nums=`Measured ${grams(w.measured)} · expected ${grams(w.expected)}`;
+  if(w.status==='settling')return {cls:'settling',icon:'scale',title:'Weighing… keep the cart still',detail:nums};
+  if(w.status==='mismatch')return {cls:'mismatch',icon:'alert',title:'Weight mismatch – please rescan your items',detail:nums};
+  return {cls:'ok',icon:'check-circle',title:'Weight verified',detail:nums};
 }
 
 /* ------------------------------------------------------------ customer */
@@ -62,14 +63,17 @@ async function refreshCustomer(){
   $('#subtotal').textContent=money(c.total);
   $('#bill-total').textContent=money(c.total);
   let html;
-  if(c.count===0){html='<div class="empty-state"><div class="empty-icon">◌</div><strong>Your cart is waiting</strong><p>Scan an RFID tag to get started.</p></div>';}
-  else html=c.summary.map(i=>`<div class="cart-item"><span class="product-emoji">${esc(i.emoji)}</span><div><div class="cart-name">${esc(i.name)}</div><div class="cart-sub">${i.qty} × ${money(i.price)}</div></div><div class="cart-amount">${money(i.qty*i.price)}</div></div>`).join('');
+  if(c.count===0){html=`<div class="empty-state"><div class="empty-icon">${ico('rfid')}</div><strong>Your cart is empty</strong><p>Scan an RFID-tagged product to add it.</p></div>`;}
+  else html=c.summary.map(i=>`<div class="cart-item"><span class="product-emoji" aria-hidden="true">${esc(i.emoji)}</span><div class="cart-info"><div class="cart-name">${esc(i.name)}</div><div class="cart-sub"><span class="qty">×${i.qty}</span>${money(i.price)} each</div></div><div class="cart-amount">${money(i.qty*i.price)}</div></div>`).join('');
   setHTML($('#cart-items'),html);
   const wb=$('#weight-banner'), wt=weightText(c.weight);
-  wb.hidden=!wt; if(wt){wb.className='weight-banner '+wt.cls; wb.textContent=wt.text;}
+  wb.hidden=!wt; if(wt){wb.className='weight-banner '+wt.cls; setHTML(wb,`<strong>${ico(wt.icon,'i i-sm')}${esc(wt.title)}</strong><span class="wb-detail">${esc(wt.detail)}</span>`);}
+  const [rText,rCls]=c.order?['Awaiting payment check','tag-warning']:!data.reader_here?['Reader is on another cart','tag-muted']:data.demo?['Demo reader','tag-info']:data.scanner_ready?['Reader ready','tag-good']:['Waiting for reader','tag-bad'];
+  const rc=$('#reader-chip'); rc.textContent=rText; rc.className='tag '+rCls;
+  if(c.count===0)$('#checkout-error').hidden=true;
   drawMap($('#customer-map'),data.zones,data.products,[c],c.id);
   $('#checkout-btn').disabled=c.count===0;
-  $('#checkout-btn').innerHTML=c.order?'View payment QR <span>↗</span>':'Checkout &amp; generate QR <span>↗</span>';
+  setHTML($('#checkout-btn'),c.order?`${ico('qr')}View payment QR`:`Checkout &amp; pay ${ico('arrow-right')}`);
   $('#cart-status').textContent=c.order?`Order ${c.order.id} awaiting manager payment verification.`:
     (!data.reader_here?'The RFID reader is assigned to another cart right now.':data.demo?'Demo mode: scans are simulated from the Manager portal.':!data.scanner_ready?'Waiting for RFID reader…':'Ready for RFID scanning');
   if(openOrder && !c.order && !$('#checkout-modal').hidden){$('#payment-done').hidden=false;openOrder=null;}
@@ -80,7 +84,8 @@ function openModal(payment){
   $('#payment-message').textContent=payment.message;$('#demo-qr-label').hidden=payment.configured;$('#payment-done').hidden=true;$('#checkout-modal').hidden=false;
 }
 function initCustomer(){
-  $('#checkout-btn').addEventListener('click',async()=>{try{const out=await mutate(`/api/customer/${encodeURIComponent(cartId)}/checkout`);openModal(out.payment);await refreshCustomer();}catch(e){toast(e.message,true)}});
+  const checkoutError=(msg)=>{const el=$('#checkout-error');el.hidden=!msg;el.textContent=msg||'';};
+  $('#checkout-btn').addEventListener('click',async()=>{checkoutError('');try{const out=await mutate(`/api/customer/${encodeURIComponent(cartId)}/checkout`);openModal(out.payment);await refreshCustomer();}catch(e){checkoutError(e.message);toast(e.message,true)}});
   $('#clear-btn').addEventListener('click',async()=>{if(!latestCustomer||(!latestCustomer.count&&!latestCustomer.order))return toast('Cart is already empty');
     if(!confirm('Clear this cart? Scanned products will return to available stock and any pending checkout will be cancelled.'))return;
     try{await mutate(`/api/customer/${encodeURIComponent(cartId)}/clear`);$('#checkout-modal').hidden=true;await refreshCustomer();toast('Cart cleared; stock restored.');}catch(e){toast(e.message,true)}});
