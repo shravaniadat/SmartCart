@@ -19,7 +19,8 @@ async function api(url, options={}){
 }
 function mutate(url, body={}){return api(url,{method:'POST',body});}
 function setHTML(el,html){if(el && el.dataset.content!==html){el.innerHTML=html;el.dataset.content=html;}}
-function live(ok){const d=$('#live-dot'),t=$('#live-text');if(!d)return;d.classList.toggle('offline',!ok);t.textContent=ok?'LIVE · LOCAL NETWORK':'OFFLINE · RETRYING';}
+function live(ok){const d=$('#live-dot'),t=$('#live-text');if(!d)return;d.classList.toggle('offline',!ok);t.textContent=ok?'Live · local network':'Offline · retrying';}
+const ico=(name,cls='i')=>`<svg class="${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 function poll(fn){const run=()=>fn().then(()=>live(true)).catch(e=>{live(false);console.warn(e.message);});run();setInterval(run,POLL_MS);}
 function timeText(d){if(!d)return '';const parsed=new Date(d);return isNaN(parsed)?d:parsed.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});}
 function dateText(d){if(!d)return '';const parsed=new Date(d);return isNaN(parsed)?d:parsed.toLocaleString([],{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});}
