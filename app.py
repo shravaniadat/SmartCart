@@ -21,7 +21,7 @@ import time
 import uuid
 from collections import deque
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import datetime, timedelta
 from functools import wraps
 from pathlib import Path
 from urllib.parse import urlencode, urlparse
@@ -797,6 +797,11 @@ def admin(): return render_template('admin.html', zones=ZONES)
 def inventory(): return render_template('inventory.html', zones=ZONES)
 
 
+@app.get('/dashboard')
+@require_admin
+def dashboard(): return render_template('dashboard.html')
+
+
 # ------------------------------------------------------------------ customer API
 
 @app.get('/api/customer/<cart_id>')
@@ -838,6 +843,34 @@ def payment_route(cart_id):
 def admin_state():
     with db_conn() as db:
         return jsonify(state(db))
+
+
+@app.get('/api/dashboard/state')
+@require_admin
+def dashboard_state():
+    today = datetime.now().date()
+    days = [(today - timedelta(days=n)).isoformat() for n in range(6, -1, -1)]
+    with db_conn() as db:
+        revenue = {r['day']: r for r in db.execute('''SELECT substr(completed_at,1,10) AS day,SUM(amount) AS revenue,
+            COUNT(*) AS orders FROM orders WHERE status='paid' AND completed_at>=? GROUP BY day''', (days[0],))}
+        week = [{'day': d, 'revenue': round(revenue[d]['revenue'], 2) if d in revenue else 0,
+                 'orders': revenue[d]['orders'] if d in revenue else 0} for d in days]
+        items_today = db.execute('''SELECT COUNT(*) FROM order_items i JOIN orders o ON o.id=i.order_id
+            WHERE o.status='paid' AND substr(o.completed_at,1,10)=?''', (days[-1],)).fetchone()[0]
+        return jsonify({
+            'today': {'revenue': week[-1]['revenue'], 'orders': week[-1]['orders'], 'items': items_today},
+            'active_carts': db.execute('SELECT COUNT(DISTINCT cart_id) FROM cart_items').fetchone()[0],
+            'pending_payments': db.execute("SELECT COUNT(*) FROM orders WHERE status='pending'").fetchone()[0],
+            'week': week,
+            'top_products': [dict(r) for r in db.execute('''SELECT i.product_name AS name,COUNT(*) AS qty,
+                ROUND(SUM(i.price),2) AS revenue FROM order_items i JOIN orders o ON o.id=i.order_id
+                WHERE o.status='paid' GROUP BY i.product_name ORDER BY qty DESC,revenue DESC,name LIMIT 5''')],
+            'low_stock': sorted((p for p in products_list(db) if p['available'] <= 5), key=lambda p: p['available']),
+            'recent_orders': [dict(r) for r in db.execute('''SELECT id,cart_id,amount,completed_at,weight_flag
+                FROM orders WHERE status='paid' ORDER BY completed_at DESC,rowid DESC LIMIT 10''')],
+            'alerts': [dict(r) for r in db.execute('''SELECT * FROM events
+                WHERE type IN ('unknown','out_of_stock','weight_mismatch','blocked') ORDER BY id DESC LIMIT 8''')],
+            'hardware': hardware_status()})
 
 
 @app.get('/api/inventory/state')

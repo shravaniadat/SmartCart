@@ -1,4 +1,4 @@
-"""End-to-end browser check of all three portals (demo mode).
+"""End-to-end browser check of every page (demo mode).
 
     pip install playwright
     python app.py --demo --port 5055          # fresh DB recommended
@@ -280,8 +280,58 @@ def main():
         toast(admin, 'E2E Ghee added')
         step('restocked product scannable again')
 
+        # --- remaining controls
+        admin.click('#scan-register-btn')
+        expect(admin.locator('#scan-register-btn')).to_have_text('Cancel scan')
+        admin.click('#scan-register-btn')
+        expect(admin.locator('#scan-register-status')).to_contain_text('Scan cancelled')
+        admin.fill('#demo-uid', 'NEVER-SEEN-99')
+        admin.click('#demo-form button[type=submit]')
+        toast(admin, 'Unregistered RFID tag')
+        admin.locator('#admin-events .mini-use-tag[data-uid=NEVER-SEEN-99]').first.click()
+        expect(admin.locator('#register-uid')).to_have_value('NEVER-SEEN-99')
+        admin.click('#tare-btn')
+        toast(admin, 'Scale tared')
+        admin.fill('#cal-grams', '1000')
+        admin.click('#calibrate-form button[type=submit]')
+        toast(admin, 'Calibrated')
+        admin.fill('#demo-grams', '250')
+        admin.click('#demo-weight-form button[type=submit]')
+        toast(admin, 'Fake weight set')
+        admin.locator('#demo-follow').check()
+        toast(admin, 'follows expected weight')
+        customer.bring_to_front()
+        customer.click('#checkout-btn')
+        expect(customer.locator('#checkout-modal')).to_be_visible()
+        customer.click('#close-modal')
+        expect(customer.locator('#checkout-modal')).to_be_hidden()
+        expect(customer.locator('#checkout-btn')).to_contain_text('View payment QR')
+        step('scan cancel, Register shortcut, tare, calibrate, fake weight, modal close')
+
+        # --- dashboard
+        admin.bring_to_front()
+        admin.click('.nav-links a[href="/dashboard"]')
+        expect(admin.locator('#dash-revenue')).to_have_text('₹115.00', timeout=5000)
+        expect(admin.locator('#dash-orders')).to_have_text('1')
+        expect(admin.locator('#dash-items')).to_have_text('2')
+        expect(admin.locator('#dash-pending')).to_have_text('1')
+        expect(admin.locator('#dash-chart .bar')).to_have_count(1)
+        expect(admin.locator('#dash-top li')).to_have_count(2)
+        expect(admin.locator('#dash-recent tr')).to_contain_text('Weight mismatch')
+        expect(admin.locator('#hw-grid .hw-item')).to_have_count(4)
+        admin.screenshot(path=str(SHOTS / 'dashboard-1366.png'), full_page=True)
+        admin.locator('#dash-alerts a.mini-use-tag').first.click()
+        expect(admin.locator('#register-uid')).to_have_value('NEVER-SEEN-99')
+        expect(admin.locator('#register-form')).to_be_in_viewport(timeout=5000)
+        admin.goto(f'{BASE}/dashboard')
+        admin.locator('#dash-low .dash-low-row', has_text='E2E Ghee').locator('a').click()
+        expect(admin.locator('#restock-product option:checked')).to_contain_text('E2E Ghee', timeout=5000)
+        expect(admin.locator('#restock-form')).to_be_in_viewport()
+        step('dashboard totals, Register and Restock shortcuts')
+
         # --- responsive: phone + laptop, no horizontal page scroll
-        for label, url in (('customer', '/customer?cart=CART-01'), ('admin', '/admin'), ('inventory', '/inventory')):
+        for label, url in (('customer', '/customer?cart=CART-01'), ('admin', '/admin'), ('inventory', '/inventory'),
+                           ('dashboard', '/dashboard'), ('login', '/login')):
             for w, h in ((390, 844), (1366, 768)):
                 pg = watch(ctx.new_page(), f'{label}@{w}')
                 pg.set_viewport_size({'width': w, 'height': h})
@@ -290,8 +340,9 @@ def main():
                 overflow = pg.evaluate('document.documentElement.scrollWidth - window.innerWidth')
                 if overflow > 1:
                     problems.append(f'{label}@{w}px scrolls horizontally by {overflow}px')
-                if w == 390:
-                    pg.screenshot(path=str(SHOTS / f'{label}-phone.png'), full_page=True)
+                if label in ('admin', 'inventory', 'dashboard'):
+                    expect(pg.locator('.nav-logout')).to_be_in_viewport(ratio=1)
+                pg.screenshot(path=str(SHOTS / f'{label}-{"phone" if w == 390 else "laptop"}.png'), full_page=True)
                 pg.close()
         step('responsive layouts at 390px and 1366px')
 

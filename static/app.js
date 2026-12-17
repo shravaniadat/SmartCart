@@ -22,17 +22,17 @@ function mutate(url, body={}){writes++;return api(url,{method:'POST',body}).fina
 function setHTML(el,html){if(el && el.dataset.content!==html){el.innerHTML=html;el.dataset.content=html;}}
 function live(ok){const d=$('#live-dot'),t=$('#live-text');if(!d)return;d.classList.toggle('offline',!ok);t.textContent=ok?'Live · local network':'Offline · retrying';}
 const ico=(name,cls='i')=>`<svg class="${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
-// Fetch url every POLL_MS and render it. A response is dropped (the next poll brings fresh data) when a newer
+// Fetch url every `every` ms and render it. A response is dropped (the next poll brings fresh data) when a newer
 // response is already on screen, or when a change was sent or finished after it was requested: such a response can predate
 // the change and would reset controls the user just set (reader cart, mute, demo follow).
-function poll(url,render){
+function poll(url,render,every=POLL_MS){
   let sent=0,shown=0;
   const run=async()=>{
     const id=++sent, w=writes;
     try{const data=await api(url);live(true);if(id<shown||w!==writes)return;shown=id;render(data);}
     catch(e){live(false);console.warn(e.message);}
   };
-  run();setInterval(run,POLL_MS);
+  run();setInterval(run,every);
 }
 function timeText(d){if(!d)return '';const parsed=new Date(d);return isNaN(parsed)?d:parsed.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});}
 function dateText(d){if(!d)return '';const parsed=new Date(d);return isNaN(parsed)?d:parsed.toLocaleString([],{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});}
@@ -77,7 +77,7 @@ function renderCustomer(data){
   $('#bill-total').textContent=money(c.total);
   let html;
   if(c.count===0){html=`<div class="empty-state"><div class="empty-icon">${ico('rfid')}</div><strong>Your cart is empty</strong><p>Scan an RFID-tagged product to add it.</p></div>`;}
-  else html=c.summary.map(i=>`<div class="cart-item"><span class="product-emoji" aria-hidden="true">${esc(i.emoji)}</span><div class="cart-info"><div class="cart-name">${esc(i.name)}</div><div class="cart-sub"><span class="qty">×${i.qty}</span>${money(i.price)} each</div></div><div class="cart-amount">${money(i.qty*i.price)}</div></div>`).join('');
+  else html=c.summary.map(i=>`<div class="cart-item"><span class="product-emoji" aria-hidden="true">${esc(i.emoji)}</span><span class="qty">×${i.qty}</span><div class="cart-info"><div class="cart-name">${esc(i.name)}</div><div class="cart-sub">${money(i.price)} each</div></div><div class="cart-amount">${money(i.qty*i.price)}</div></div>`).join('');
   setHTML($('#cart-items'),html);
   const wb=$('#weight-banner'), wt=weightText(c.weight);
   wb.hidden=!wt; if(wt){wb.className='weight-banner '+wt.cls; setHTML(wb,`<strong>${ico(wt.icon,'i i-sm')}${esc(wt.title)}</strong><span class="wb-detail">${esc(wt.detail)}</span>`);}
@@ -117,7 +117,8 @@ const GOOD_TYPES=['paid','register','weight_ok','reactivate'];
 function eventHTML(events,max=12){
   return events.slice(0,max).map(ev=>{
     const c=ALERT_TYPES.includes(ev.type)?'alert':GOOD_TYPES.includes(ev.type)?'good':'';
-    const afford=ev.type==='unknown'&&ev.tag_uid?` <button class="mini-use-tag" data-uid="${esc(ev.tag_uid)}" title="Prefill registration field">${ico('tag','i i-sm')}Register</button>`:'';
+    const reg=`${ico('tag','i i-sm')}Register`;
+    const afford=ev.type!=='unknown'||!ev.tag_uid?'':page==='admin'?` <button class="mini-use-tag" data-uid="${esc(ev.tag_uid)}" title="Prefill registration field">${reg}</button>`:` <a class="mini-use-tag" href="/admin?register=${encodeURIComponent(ev.tag_uid)}#tags">${reg}</a>`;
     return `<div class="event-row ${c}"><div class="event-icon ${c}">${ico(EVENT_ICON[ev.type]||'info')}</div><div><div class="event-title">${esc(ev.message)}${afford}</div><div class="event-time">${esc(timeText(ev.created_at))} · ${esc(ev.type.replace(/_/g,' '))}</div></div></div>`;
   }).join('') || '<p class="small-muted">No activity yet. Scans and alerts appear here as they happen.</p>';
 }
@@ -128,6 +129,7 @@ const synced={};  // last server value per control, so polling never overrides w
 function changed(key,value){if(synced[key]===value)return false;synced[key]=value;return true;}
 const BADGE={ok:'tag-good',demo:'tag-info',off:'tag-muted',error:'tag-bad'};
 const HW_ICON={rfid:'rfid',scale:'scale',lcd:'screen',speaker:'speaker'};
+const hwHTML=(hardware)=>Object.entries(hardware).map(([k,h])=>`<div class="hw-item"><span class="hw-icon">${ico(HW_ICON[k]||'box')}</span><div class="hw-body"><div class="hw-top"><strong>${esc(h.name)}</strong><span class="tag ${BADGE[h.state]||'tag-warning'}">${esc(h.state.toUpperCase())}</span></div><small>${esc(h.detail)}</small></div></div>`).join('');
 function renderAdmin(data){
   adminState=data;
   $('#admin-carts').textContent=data.carts.length;
@@ -135,7 +137,7 @@ function renderAdmin(data){
   $('#admin-pending').textContent=data.carts.filter(c=>c.order).length;
   $('#admin-unknown').textContent=data.events.filter(e=>ALERT_TYPES.includes(e.type)).length;
   drawMap($('#admin-map'),data.zones,data.products,data.carts);
-  setHTML($('#hw-grid'),Object.entries(data.hardware).map(([k,h])=>`<div class="hw-item"><span class="hw-icon">${ico(HW_ICON[k]||'box')}</span><div class="hw-body"><div class="hw-top"><strong>${esc(h.name)}</strong><span class="tag ${BADGE[h.state]||'tag-warning'}">${esc(h.state.toUpperCase())}</span></div><small>${esc(h.detail)}</small></div></div>`).join(''));
+  setHTML($('#hw-grid'),hwHTML(data.hardware));
   if(changed('muted',data.muted))$('#mute-toggle').checked=data.muted;
   const rs=data.hardware.rfid;
   $('#reader-status').textContent=data.demo?'Demo mode':rs.state==='ok'?'RFID online':'RFID offline';
@@ -152,7 +154,7 @@ function renderAdmin(data){
   $('#demo-scanner').hidden=!data.demo;
   if(data.demo){
     const free=data.tags.filter(t=>t.status==='active'&&!t.in_cart).slice(0,14);
-    setHTML($('#demo-chips'),free.map(t=>`<button type="button" class="chip" data-uid="${esc(t.uid)}" title="${esc(t.uid)}">${esc(t.emoji)} ${esc(t.product_name)}</button>`).join('')+'<button type="button" class="chip chip-warn" data-uid="UNKNOWN-'+Math.floor(Date.now()/60000)%1000+'">? Unknown tag</button>');
+    setHTML($('#demo-chips'),free.map(t=>`<button type="button" class="chip" data-uid="${esc(t.uid)}" title="${esc(t.uid)}"><span class="chip-emoji" aria-hidden="true">${esc(t.emoji)}</span>${esc(t.product_name)}</button>`).join('')+'<button type="button" class="chip chip-warn" data-uid="UNKNOWN-'+Math.floor(Date.now()/60000)%1000+'"><span class="chip-emoji" aria-hidden="true">?</span>Unknown tag</button>');
   }
   // scale
   const w=data.weight, wt=$('#weight-tag');
@@ -222,11 +224,13 @@ function initAdmin(){
   $('#demo-follow').addEventListener('change',async e=>{try{const r=await mutate('/api/admin/scale/demo',{follow:e.target.checked});synced.follow=r.follow;toast(r.follow?'Fake scale follows expected weight':'Fake scale holds its weight');await refreshAdmin();}catch(err){toast(err.message,true)}});
   $('#demo-weight-form').addEventListener('submit',async e=>{e.preventDefault();try{await mutate('/api/admin/scale/demo',{grams:Number($('#demo-grams').value)});toast('Fake weight set');await refreshAdmin();}catch(err){toast(err.message,true)}});
   $('#demo-mismatch').addEventListener('click',async()=>{const exp=(adminState&&adminState.weight.expected)||0;try{await mutate('/api/admin/scale/demo',{grams:exp+500});toast(`Fake weight set to ${grams(exp+500)} – mismatch in ~2 s`);await refreshAdmin();}catch(err){toast(err.message,true)}});
+  const uid=new URLSearchParams(location.search).get('register'); if(uid)$('#register-uid').value=uid;
   poll('/api/admin/state',renderAdmin);
 }
 
 /* ------------------------------------------------------------ inventory */
 let inventoryState=null;
+let restockId=new URLSearchParams(location.search).get('restock');  // from the dashboard's Restock shortcut, used once
 function renderInventory(data){
   inventoryState=data;
   const ps=data.products;
@@ -242,11 +246,12 @@ function renderInventory(data){
   }).join('') || '<tr><td colspan="12" class="small-muted">No products match your search.</td></tr>');
   $('#inventory-rowcount').textContent=`Showing ${showing.length} of ${ps.length} products`;
   setSelect('#product-zone',data.zones.map(z=>({value:z.id,label:z.name})),null);
-  setSelect('#restock-product',ps.map(p=>({value:p.id,label:`${p.name} (available: ${p.available})`})),null);
+  setSelect('#restock-product',ps.map(p=>({value:p.id,label:`${p.name} (available: ${p.available})`})),restockId);
   const before=$('#edit-product').value;
   setSelect('#edit-product',ps.map(p=>({value:p.id,label:`${p.emoji} ${p.name} — ${p.sku}`})),null);
   if(!before)fillEdit();
   setHTML($('#inventory-events'),eventHTML(data.events.filter(e=>['scan','clear','paid','restock','out_of_stock','unknown','product','checkout'].includes(e.type)),8));
+  if(restockId){restockId=null;$('#restock').scrollIntoView({block:'center'});$('#restock-form [name=amount]').focus({preventScroll:true});}
 }
 function fillEdit(){
   if(!inventoryState)return;const p=inventoryState.products.find(x=>String(x.id)===$('#edit-product').value);if(!p)return;
@@ -263,7 +268,38 @@ function initInventory(){
   poll('/api/inventory/state',renderInventory);
 }
 
+/* ------------------------------------------------------------ dashboard */
+const dayName=(iso,opts)=>new Date(iso+'T00:00').toLocaleDateString('en-IN',opts);
+function drawWeek(el,week){
+  if(!week.some(d=>d.revenue))return setHTML(el,'<p class="small-muted">No paid orders in the last 7 days. Verified payments appear here.</p>');
+  // Drawn at the container's real width, so the labels stay readable on a phone.
+  const W=el.clientWidth, H=220, top=22, base=H-26, step=W/7, bar=Math.min(44,step*.6), max=Math.max(...week.map(d=>d.revenue));
+  const short=(n)=>'₹'+n.toLocaleString('en-IN',n>=10000?{notation:'compact',maximumFractionDigits:1}:{maximumFractionDigits:0});
+  const bars=week.map((d,i)=>{
+    const cx=step*(i+.5), h=d.revenue?Math.max(4,(base-top)*d.revenue/max):0, x=cx-bar/2, y=base-h, r=Math.min(4,h);
+    const shape=h?`<path class="bar" d="M${x} ${base}V${y+r}q0-${r} ${r}-${r}H${x+bar-r}q${r} 0 ${r} ${r}V${base}z"/><text class="bar-value" x="${cx}" y="${y-7}">${short(d.revenue)}</text>`:'';
+    return `<g><title>${dayName(d.day,{weekday:'long',day:'numeric',month:'short'})}: ${money(d.revenue)} from ${d.orders} order${d.orders===1?'':'s'}</title><rect class="bar-hit" x="${step*i}" y="0" width="${step}" height="${H}"/>${shape}<text class="bar-day" x="${cx}" y="${H-7}">${i===6?'Today':dayName(d.day,{weekday:'short'})}</text></g>`;
+  }).join('');
+  const label=week.map(d=>`${dayName(d.day,{weekday:'long'})} ${money(d.revenue)}`).join(', ');
+  setHTML(el,`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Revenue by day: ${esc(label)}">${bars}<line class="bar-axis" x1="0" x2="${W}" y1="${base}" y2="${base}"/></svg>`);
+}
+function renderDashboard(data){
+  $('#dash-revenue').textContent=money(data.today.revenue);
+  $('#dash-orders').textContent=data.today.orders;
+  $('#dash-items').textContent=data.today.items;
+  $('#dash-carts').textContent=data.active_carts;
+  $('#dash-pending').textContent=data.pending_payments;
+  $('#dash-week-total').textContent=money(data.week.reduce((s,d)=>s+d.revenue,0))+' in total';
+  drawWeek($('#dash-chart'),data.week);
+  setHTML($('#dash-top'),data.top_products.length?`<ol class="dash-top">${data.top_products.map(p=>`<li><span>${esc(p.name)}</span><strong>${p.qty}</strong><small>${money(p.revenue)}</small></li>`).join('')}</ol>`:'<p class="small-muted">Nothing sold yet.</p>');
+  setHTML($('#dash-low'),data.low_stock.map(p=>`<div class="dash-low-row"><div><strong>${esc(p.name)}</strong><small>${esc(p.sku)}</small></div><span class="stock-label ${p.available<=0?'out':'low'}">${p.available<=0?'Out of stock':p.available+' left'}</span><a class="btn btn-outline btn-sm" href="/inventory?restock=${p.id}#restock" aria-label="Restock ${esc(p.name)}">Restock</a></div>`).join('')||'<p class="small-muted">Every product has more than 5 available.</p>');
+  setHTML($('#dash-recent'),data.recent_orders.map(o=>`<tr><td><span class="mono">${esc(o.id)}</span>${o.weight_flag?' <span class="stock-label out">Weight mismatch</span>':''}</td><td>${esc(o.cart_id)}</td><td class="numeric">${money(o.amount)}</td><td>${esc(dateText(o.completed_at))}</td></tr>`).join('')||'<tr><td colspan="4" class="small-muted">No paid orders yet.</td></tr>');
+  setHTML($('#dash-alerts'),data.alerts.length?eventHTML(data.alerts,8):'<p class="small-muted">No alerts. Unknown tags, stock problems and weight mismatches appear here.</p>');
+  setHTML($('#hw-grid'),hwHTML(data.hardware));
+}
+
 const page=document.body.dataset.page;
 if(page==='customer')initCustomer();
 if(page==='admin')initAdmin();
 if(page==='inventory')initInventory();
+if(page==='dashboard')poll('/api/dashboard/state',renderDashboard,5000);

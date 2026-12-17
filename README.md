@@ -3,11 +3,12 @@
 Final-year B.Tech project (Group 21). A smart shopping cart: every product carries a 13.56 MHz RFID tag, an
 **MFRC522 (RC522)** reader on a **Raspberry Pi 4B** detects it, the bill is computed live, a **10 kg load cell + HX711**
 verifies the cart weight, a **16×2 I2C LCD** and a **speaker** show/announce item, price and total, and everything
-is stored in one SQLite database that three web portals read live (2-second polling).
+is stored in one SQLite database that four web pages read live (2-second polling; 5 seconds on the dashboard).
 
 | Portal | URL | Who |
 |---|---|---|
 | Customer | `/customer?cart=CART-01` | shopper's phone / cart display: floor map, live bill, weight status, clear cart, checkout QR |
+| Dashboard | `/dashboard` (password) | manager: today's sales, 7-day revenue chart, top sellers, low stock, recent paid orders, alerts, device health |
 | Admin | `/admin` (password) | RFID tag registration (type or **Scan to register**), tag table, alerts, carts on the map, reader assignment, load-cell tare/calibrate, mute, payment verification |
 | Inventory | `/inventory` (password) | product table, search, add product, restock, edit price/weight, reserved/in-cart/available, active tags, low stock |
 
@@ -230,7 +231,7 @@ No hardware at the review? Run `--demo`. Steps 3, 5–8 then work with **Test sc
 ## 8. Tests
 
 ```bash
-python -m pytest -q                       # 23 logic/HTTP/migration/concurrency tests
+python -m pytest -q                       # 24 logic/HTTP/migration/concurrency tests
 pip install playwright                    # optional browser check (uses installed Chrome)
 python app.py --demo --port 5055          # in another terminal, with a fresh SMARTMART_DB
 python tests/e2e_browser.py http://127.0.0.1:5055
@@ -247,7 +248,7 @@ hardware/              optional devices, import-safe everywhere
   speaker.py           espeak-ng announcements, non-blocking
   gpio.py              shared RPi.GPIO (rpi-lgpio) access, BCM mode, cleanup at exit
   arduino_hx711/       optional Arduino sketch for SCALE_DRIVER=serial
-templates/, static/    three portals (vanilla JS, local font)
+templates/, static/    web pages (vanilla JS, local font)
 tests/                 pytest suite + Playwright end-to-end script
 deploy/smartmart.service   systemd unit
 run_demo.ps1, run_pi.sh    one-command start
