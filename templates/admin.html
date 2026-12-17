@@ -2,6 +2,7 @@
 {% block title %}SmartMart · Manager{% endblock %}
 {% block page %}admin{% endblock %}
 {% block navigation %}
+  <a class="nav-link" href="/dashboard">Dashboard</a>
   <a class="nav-link selected" href="/admin">Manager</a>
   <a class="nav-link" href="/inventory">Inventory</a>
   <a class="nav-link" href="/customer?cart=CART-01" target="_blank" rel="noopener">Customer view <svg class="i i-sm"><use href="#i-external"/></svg></a>
@@ -9,8 +10,8 @@
 {% endblock %}
 {% block content %}
 <section class="page-head">
-  <div><p class="kicker">Store operations</p><h1>Manager dashboard</h1><p class="lead">Carts, devices, RFID tags and payments for this store.</p></div>
-  <div class="page-actions"><a class="btn btn-outline" href="/inventory"><svg class="i"><use href="#i-grid"/></svg>Open inventory</a></div>
+  <div><p class="kicker">Store operations</p><h1>Manager controls</h1><p class="lead">Carts, devices, RFID tags and payments for this store.</p></div>
+  <div class="page-actions"><a class="btn btn-outline" href="/dashboard"><svg class="i"><use href="#i-rupee"/></svg>Sales dashboard</a><a class="btn btn-outline" href="/inventory"><svg class="i"><use href="#i-grid"/></svg>Open inventory</a></div>
 </section>
 <nav class="jump-links" aria-label="Jump to section">
   <a href="#devices">Devices</a><a href="#carts">Carts &amp; map</a><a href="#scale-panel">Weight check</a><a href="#tags">RFID tags</a><a href="#alerts">Alerts</a><a href="#payments">Payments</a>
@@ -29,6 +30,7 @@
 </section>
 
 <section class="admin-grid" id="carts">
+  <div class="stack">
   <div class="card map-panel">
     <div class="panel-head"><div><p class="kicker muted">Location control</p><h2>Shop floor</h2><p>Every cart and product section on one map.</p></div><span class="label-pill">Manual tracking</span></div>
     <div class="map-key"><span><i class="legend-cart"></i> Section with a cart</span><span><i class="legend-section"></i> Store section</span></div>
@@ -36,6 +38,11 @@
     <p class="map-caption"><svg class="i i-sm"><use href="#i-info"/></svg>Cart positions are entered by staff, not measured automatically.</p>
     <h3 class="subheading">All carts</h3>
     <div class="table-scroll"><table class="mini-table"><thead><tr><th>Cart</th><th>Section</th><th class="numeric">Items</th><th class="numeric">Total</th><th>Status</th></tr></thead><tbody id="cart-rows"></tbody></table></div>
+  </div>
+  <div class="card compact-panel">
+    <div class="panel-head"><div><p class="kicker muted">Cart location</p><h2>Set cart position</h2></div></div>
+    <form id="location-form" class="two-col"><label>Cart<select id="location-cart" name="cart_id"></select></label><label>Current section<select id="location-zone" name="zone"></select></label><button type="submit" class="btn btn-dark"><svg class="i"><use href="#i-pin"/></svg>Update position</button></form>
+  </div>
   </div>
 
   <div class="side-stack">
@@ -47,11 +54,6 @@
         <form id="demo-form" class="inline-form"><input id="demo-uid" placeholder="Tag UID, e.g. 799992525454" required autocomplete="off" aria-label="Tag UID to test scan" /><button type="submit" class="btn btn-outline"><svg class="i"><use href="#i-rfid"/></svg>Test scan</button></form>
         <div class="chip-row" id="demo-chips"></div>
       </div>
-    </div>
-
-    <div class="card compact-panel">
-      <div class="panel-head"><div><p class="kicker muted">Cart location</p><h2>Set cart position</h2></div></div>
-      <form id="location-form" class="two-col"><label>Cart<select id="location-cart" name="cart_id"></select></label><label>Current section<select id="location-zone" name="zone"></select></label><button type="submit" class="btn btn-dark"><svg class="i"><use href="#i-pin"/></svg>Update position</button></form>
     </div>
 
     <div class="card compact-panel" id="scale-panel">

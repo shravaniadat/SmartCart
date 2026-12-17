@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+{% block title %}SmartMart · Dashboard{% endblock %}
+{% block page %}dashboard{% endblock %}
+{% block navigation %}
+  <a class="nav-link selected" href="/dashboard">Dashboard</a>
+  <a class="nav-link" href="/admin">Manager</a>
+  <a class="nav-link" href="/inventory">Inventory</a>
+  <a class="nav-link" href="/customer?cart=CART-01" target="_blank" rel="noopener">Customer view <svg class="i i-sm"><use href="#i-external"/></svg></a>
+  <form action="/logout" method="post"><input type="hidden" name="csrf" value="{{ csrf_token() }}" /><button class="nav-logout" type="submit"><svg class="i i-sm"><use href="#i-logout"/></svg>Sign out</button></form>
+{% endblock %}
+{% block content %}
+<section class="page-head">
+  <div><h1>Dashboard</h1><p class="lead">Sales count once a payment is verified. Updates every 5 seconds.</p></div>
+</section>
+<section class="stats dash-stats" aria-label="Today">
+  <div class="stat"><span class="stat-icon"><svg class="i"><use href="#i-rupee"/></svg></span><div><div class="stat-label">Revenue today</div><div class="stat-value" id="dash-revenue">–</div></div></div>
+  <div class="stat"><span class="stat-icon"><svg class="i"><use href="#i-check-circle"/></svg></span><div><div class="stat-label">Orders paid today</div><div class="stat-value" id="dash-orders">–</div></div></div>
+  <div class="stat"><span class="stat-icon"><svg class="i"><use href="#i-box"/></svg></span><div><div class="stat-label">Items sold today</div><div class="stat-value" id="dash-items">–</div></div></div>
+  <div class="stat"><span class="stat-icon"><svg class="i"><use href="#i-cart"/></svg></span><div><div class="stat-label">Active carts</div><div class="stat-value" id="dash-carts">–</div></div></div>
+  <a class="stat" href="/admin#payments"><span class="stat-icon warm"><svg class="i"><use href="#i-clock"/></svg></span><div><div class="stat-label">Pending payments</div><div class="stat-value" id="dash-pending">–</div></div></a>
+</section>
+
+<section class="dash-grid">
+  <div class="card">
+    <div class="panel-head"><div><h2>Revenue, last 7 days</h2><p id="dash-week-total"></p></div></div>
+    <div id="dash-chart" class="dash-chart"></div>
+  </div>
+  <div class="card">
+    <div class="panel-head"><div><h2>Top sellers</h2><p>Units sold, all time</p></div></div>
+    <div id="dash-top"></div>
+  </div>
+  <div class="card">
+    <div class="panel-head"><div><h2>Recent paid orders</h2></div></div>
+    <div class="table-scroll"><table class="mini-table dash-orders"><thead><tr><th>Order</th><th>Cart</th><th class="numeric">Amount</th><th>Paid</th></tr></thead><tbody id="dash-recent"></tbody></table></div>
+  </div>
+  <div class="stack">
+    <div class="card">
+      <div class="panel-head"><div><h2>Low stock</h2><p>5 or fewer available</p></div></div>
+      <div id="dash-low" class="dash-low"></div>
+    </div>
+    <div class="card">
+      <div class="panel-head"><div><h2>Latest alerts</h2></div></div>
+      <div id="dash-alerts" class="event-stream"></div>
+    </div>
+  </div>
+</section>
+
+<section class="card"><div class="panel-head"><div><h2>Devices</h2></div></div><div class="hw-grid" id="hw-grid"><span class="small-muted">Checking devices…</span></div></section>
+{% endblock %}

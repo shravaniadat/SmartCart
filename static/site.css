@@ -1,6 +1,6 @@
 /* SmartMart UI
    One font (DM Sans, bundled in static/fonts under the SIL OFL) so every page works offline on the Pi.
-   Sections: 1 tokens · 2 base · 3 layout + header · 4 components · 5 customer · 6 admin · 7 inventory · 8 login · 9 responsive */
+   Sections: 1 tokens · 2 base · 3 layout + header · 4 components · 5 customer · 6 admin · 7 inventory + dashboard · 8 login · 9 responsive */
 
 @font-face{font-family:'DM Sans';font-style:normal;font-weight:400 800;font-display:swap;src:url('fonts/DMSans-latin-var.woff2') format('woff2')}
 
@@ -178,7 +178,8 @@ label{display:flex;flex-direction:column;gap:6px;font-size:var(--fs-sm);font-wei
 .positive{color:var(--green-700)!important}
 .reserved{color:#8a6100!important}
 .mono{font-family:var(--mono);font-size:12.5px;font-weight:700;color:var(--ink)!important}
-.actions{display:flex;justify-content:flex-end;gap:6px}
+.actions{text-align:right}
+.actions .btn + .btn{margin-left:6px}
 .link{color:var(--green-700);font-weight:750}
 .link:hover{text-decoration:underline}
 .table-foot{display:flex;justify-content:space-between;gap:var(--s3);padding-top:var(--s3);color:var(--muted);font-size:var(--fs-sm)}
@@ -353,6 +354,27 @@ label{display:flex;flex-direction:column;gap:6px;font-size:var(--fs-sm);font-wei
 .inventory-table-panel .search-field{width:280px}
 .inventory-table td small{color:var(--faint);font-weight:500}
 
+.dash-stats{grid-template-columns:repeat(5,minmax(0,1fr))}
+a.stat:hover{border-color:var(--green-500)}
+.dash-grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);gap:var(--s4);margin-bottom:var(--s4)}
+.dash-orders .stock-label{height:20px}
+.dash-chart svg{display:block;width:100%;height:auto}
+.dash-chart text{text-anchor:middle;font-size:12px;font-weight:650;fill:var(--muted);font-variant-numeric:tabular-nums}
+.dash-chart .bar-value{fill:var(--ink);font-weight:750}
+.bar{fill:var(--green-600)}
+.bar-hit{fill:transparent}
+.dash-chart g:hover .bar{fill:var(--green-800)}
+.bar-axis{stroke:var(--line)}
+.dash-top{margin:0;padding:0;list-style:none}
+.dash-top li{display:grid;grid-template-columns:minmax(0,1fr) auto 92px;gap:var(--s3);align-items:baseline;padding:10px 0;border-bottom:1px solid var(--line-2);font-variant-numeric:tabular-nums}
+.dash-top li:last-child,.dash-low-row:last-child{border-bottom:0}
+.dash-top span{font-weight:650;overflow-wrap:anywhere}
+.dash-top strong{font-size:var(--fs-lg);font-weight:800}
+.dash-top small{text-align:right;color:var(--muted);font-size:var(--fs-sm)}
+.dash-low{max-height:340px;overflow-y:auto}
+.dash-low-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line-2)}
+.dash-low-row small{display:block;color:var(--muted);font-size:var(--fs-sm)}
+
 /* ---------------------------------------------------------------- 8. login */
 .login-wrap{max-width:400px;margin:48px auto;padding:var(--s8);text-align:center}
 .login-mark{display:grid;place-items:center;width:52px;height:52px;margin:0 auto var(--s4);border-radius:14px;background:var(--green-50);color:var(--green-700)}
@@ -363,9 +385,10 @@ label{display:flex;flex-direction:column;gap:6px;font-size:var(--fs-sm);font-wei
 /* ---------------------------------------------------------------- 9. responsive */
 @media (max-width:1180px){
   .hw-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dash-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 @media (max-width:1020px){
-  .admin-grid,.admin-bottom,.inventory-bottom{grid-template-columns:minmax(0,1fr)}
+  .admin-grid,.admin-bottom,.inventory-bottom,.dash-grid{grid-template-columns:minmax(0,1fr)}
   .side-stack,.right-stack{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
   .register-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
   .register-grid .btn-primary{grid-column:1/-1;justify-self:start}
@@ -385,12 +408,19 @@ label{display:flex;flex-direction:column;gap:6px;font-size:var(--fs-sm);font-wei
   .nav-status{order:2;font-size:var(--fs-xs)}
   .nav-links{order:3;flex:0 0 100%;overflow-x:auto;scrollbar-width:none}
   .nav-links::-webkit-scrollbar{display:none}
-  .nav-link,.nav-logout{height:32px;padding:0 10px;font-size:var(--fs-sm)}
+  .nav-links{gap:2px}
+  .nav-link,.nav-logout{height:32px;padding:0 7px;font-size:var(--fs-sm)}
+  .nav-link .i{display:none}
+  .nav-logout{font-size:0;gap:0}  /* icon only, so every link fits; the text stays as its accessible name */
+  .dash-orders{min-width:0}
+  .dash-orders th,.dash-orders td{padding-left:4px;padding-right:4px;font-size:var(--fs-sm)}
+  .dash-orders td:nth-child(2){white-space:nowrap}
   h1{font-size:var(--fs-2xl)}
   .page-head{flex-direction:column;align-items:flex-start;gap:var(--s3);margin-bottom:var(--s4)}
   .card,.panel{padding:var(--s4);border-radius:var(--r)}
   .table-scroll{margin:0 calc(var(--s4) * -1);padding:0 var(--s4)}
   .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s2)}
+  .dash-stats .stat:first-child{grid-column:1/-1}
   .stat{padding:10px 12px;gap:10px;border-radius:var(--r)}
   .stat-icon{width:34px;height:34px}
   .stat-value{font-size:var(--fs-lg)}
@@ -423,7 +453,7 @@ label{display:flex;flex-direction:column;gap:6px;font-size:var(--fs-sm);font-wei
   .customer-grid .stat-label{font-size:var(--fs-xs)}
   .customer-grid .stat-value{font-size:var(--fs-md)}
   .customer-grid{gap:var(--s3)}
-  .cart-panel{overflow:visible}
+  .cart-panel{overflow:visible;padding:0}
   .cart-top{padding:var(--s4) var(--s4) 0}
   .status-row{padding:var(--s3) var(--s4) 0}
   .weight-banner{margin:var(--s3) var(--s4) 0}

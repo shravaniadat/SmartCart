@@ -2,6 +2,7 @@
 {% block title %}SmartMart · Inventory{% endblock %}
 {% block page %}inventory{% endblock %}
 {% block navigation %}
+  <a class="nav-link" href="/dashboard">Dashboard</a>
   <a class="nav-link" href="/admin">Manager</a>
   <a class="nav-link selected" href="/inventory">Inventory</a>
   <a class="nav-link" href="/customer?cart=CART-01" target="_blank" rel="noopener">Customer view <svg class="i i-sm"><use href="#i-external"/></svg></a>
@@ -47,7 +48,7 @@
       <div class="panel-head"><div><p class="kicker muted">Edit product</p><h2>Price &amp; weight</h2></div></div>
       <form id="edit-form" class="two-col"><label class="span-2">Product<select id="edit-product" name="product_id"></select></label><label>Price (₹)<input id="edit-price" name="price" type="number" min="0" step="0.01" required /></label><label>Weight (g)<input id="edit-weight" name="weight_g" type="number" min="0" max="10000" step="1" /></label><label>Tolerance (%)<input id="edit-tol" name="tolerance_pct" type="number" min="0" max="100" step="0.5" /></label><button class="btn btn-dark" type="submit"><svg class="i"><use href="#i-edit"/></svg>Save changes</button></form>
     </div>
-    <div class="card compact-panel">
+    <div class="card compact-panel" id="restock">
       <div class="panel-head"><div><p class="kicker muted">Stock receiving</p><h2>Restock</h2></div></div>
       <form id="restock-form" class="two-col"><label class="span-2">Product<select id="restock-product" name="product_id"></select></label><label>Units received<input name="amount" type="number" min="1" step="1" required value="5" /></label><button class="btn btn-dark" type="submit"><svg class="i"><use href="#i-plus"/></svg>Add to stock</button></form>
     </div>

@@ -240,8 +240,13 @@ def test_weight_mismatch_flags_cart_and_order(m):
     assert len(events(m, 'weight_mismatch')) == 1
     m.weight_tick(103)
     assert len(events(m, 'weight_mismatch')) == 1      # alert logged once per mismatch
-    out, code = m.make_checkout('CART-01')             # not blocked, but flagged for the manager
+    out, code = m.make_checkout('CART-01')             # blocked while the scale shows a mismatch
+    assert code == 409 and 'Weight mismatch' in out['error'] and cart(m)['order'] is None
+    m.cart_changed()                                   # rescanned, still settling: allowed, flagged for the manager
+    out, code = m.make_checkout('CART-01')
     assert code == 200 and out['order']['weight_flag'] == 1
+    m.weight_info['status'] = 'mismatch'
+    assert m.make_checkout('CART-01')[1] == 200        # an existing order's QR can always be reopened
     m.clear_cart('CART-01')
     m.scan_tag(RICE_TAG)
     m.scale.demo_grams = 1060
@@ -405,9 +410,49 @@ def test_pages_render(m):
     assert b'data-page="customer"' in c.get('/customer?cart=CART-02').data
     assert c.get('/customer?cart=NOPE').status_code == 302
     login(c)
-    for url in ('/admin', '/inventory'):
+    for url in ('/admin', '/inventory', '/dashboard'):
         page = c.get(url)
         assert page.status_code == 200 and b'googleapis' not in page.data and b'name="csrf"' in page.data
+
+
+def test_dashboard_needs_login_and_totals_paid_orders(m):
+    c = m.app.test_client()
+    assert c.get('/dashboard').status_code == 302
+    assert c.get('/api/dashboard/state').status_code == 401
+    login(c)
+    empty = c.get('/api/dashboard/state').get_json()
+    assert empty['today'] == {'revenue': 0, 'orders': 0, 'items': 0}
+    assert len(empty['week']) == 7 and not empty['top_products'] and not empty['recent_orders']
+
+    m.scan_tag(RICE_TAG)
+    m.scan_tag(MILK_TAG)
+    order_id = m.make_checkout('CART-01')[0]['order']['id']
+    d = c.get('/api/dashboard/state').get_json()      # a pending order is not revenue
+    assert (d['today']['revenue'], d['pending_payments'], d['active_carts']) == (0, 1, 1)
+    m.mark_paid(order_id)
+
+    def seed(order, age, status, amount):
+        day = (m.datetime.now() - m.timedelta(days=age)).isoformat(timespec='seconds')
+        with m.db_conn(write=True) as db:
+            db.execute('INSERT INTO orders VALUES(?,?,?,?,?,?,1)', (order, 'CART-02', amount, status, day, day))
+            db.execute('INSERT INTO order_items VALUES(?,?,?,?)', (order, 'T-' + order, 'Basmati rice', amount))
+    seed('D6', 6, 'paid', 80)
+    seed('D7', 7, 'paid', 70)                         # outside the 7-day chart
+    seed('CANCELLED', 0, 'cancelled', 999)
+    with m.db_conn(write=True) as db:
+        db.execute("UPDATE products SET on_hand=5 WHERE sku='TEA-01'")
+        db.execute("UPDATE products SET on_hand=6 WHERE sku='SOAP-01'")
+    m.scan_tag('NOT-A-TAG')
+
+    d = c.get('/api/dashboard/state').get_json()
+    assert d['today'] == {'revenue': 115, 'orders': 1, 'items': 2}
+    assert (d['pending_payments'], d['active_carts']) == (0, 0)
+    assert [w['revenue'] for w in d['week']] == [80, 0, 0, 0, 0, 0, 115]
+    assert d['top_products'][0] == {'name': 'Basmati rice', 'qty': 3, 'revenue': 230}
+    assert [p['sku'] for p in d['low_stock']] == ['TEA-01']
+    assert [(o['id'], o['weight_flag']) for o in d['recent_orders']] == [(order_id, 0), ('D6', 1), ('D7', 1)]
+    assert [e['type'] for e in d['alerts']] == ['unknown']
+    assert set(d['hardware']) == {'rfid', 'scale', 'lcd', 'speaker'}
 
 
 # ------------------------------------------------------------------ concurrency
