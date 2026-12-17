@@ -77,7 +77,7 @@ function renderCustomer(data){
   $('#bill-total').textContent=money(c.total);
   let html;
   if(c.count===0){html=`<div class="empty-state"><div class="empty-icon">${ico('rfid')}</div><strong>Your cart is empty</strong><p>Scan an RFID-tagged product to add it.</p></div>`;}
-  else html=c.summary.map(i=>`<div class="cart-item"><span class="product-emoji" aria-hidden="true">${esc(i.emoji)}</span><div class="cart-info"><div class="cart-name">${esc(i.name)}</div><div class="cart-sub"><span class="qty">×${i.qty}</span>${money(i.price)} each</div></div><div class="cart-amount">${money(i.qty*i.price)}</div></div>`).join('');
+  else html=c.summary.map(i=>`<div class="cart-item"><span class="product-emoji" aria-hidden="true">${esc(i.emoji)}</span><span class="qty">×${i.qty}</span><div class="cart-info"><div class="cart-name">${esc(i.name)}</div><div class="cart-sub">${money(i.price)} each</div></div><div class="cart-amount">${money(i.qty*i.price)}</div></div>`).join('');
   setHTML($('#cart-items'),html);
   const wb=$('#weight-banner'), wt=weightText(c.weight);
   wb.hidden=!wt; if(wt){wb.className='weight-banner '+wt.cls; setHTML(wb,`<strong>${ico(wt.icon,'i i-sm')}${esc(wt.title)}</strong><span class="wb-detail">${esc(wt.detail)}</span>`);}
@@ -154,7 +154,7 @@ function renderAdmin(data){
   $('#demo-scanner').hidden=!data.demo;
   if(data.demo){
     const free=data.tags.filter(t=>t.status==='active'&&!t.in_cart).slice(0,14);
-    setHTML($('#demo-chips'),free.map(t=>`<button type="button" class="chip" data-uid="${esc(t.uid)}" title="${esc(t.uid)}">${esc(t.emoji)} ${esc(t.product_name)}</button>`).join('')+'<button type="button" class="chip chip-warn" data-uid="UNKNOWN-'+Math.floor(Date.now()/60000)%1000+'">? Unknown tag</button>');
+    setHTML($('#demo-chips'),free.map(t=>`<button type="button" class="chip" data-uid="${esc(t.uid)}" title="${esc(t.uid)}"><span class="chip-emoji" aria-hidden="true">${esc(t.emoji)}</span>${esc(t.product_name)}</button>`).join('')+'<button type="button" class="chip chip-warn" data-uid="UNKNOWN-'+Math.floor(Date.now()/60000)%1000+'"><span class="chip-emoji" aria-hidden="true">?</span>Unknown tag</button>');
   }
   // scale
   const w=data.weight, wt=$('#weight-tag');
