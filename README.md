@@ -176,8 +176,7 @@ The startup log also prints the address. On any device on the **same Wi-Fi**:
   = sum of `weight_g × tolerance_pct` (default 10 %), but at least 30 g. Each reading is a median of 7
   HX711 samples, then a rolling median of 5. After any change, the reading must settle for 2 s. A mismatch
   shows "Weight mismatch – please rescan" on the Customer page and LCD and raises an alert. Checkout is
-  **blocked** (HTTP 409) until the weight matches. If items were just rescanned, or staff assign the reader
-  to another cart, checkout is allowed but the order stays flagged for the manager.
+  **not** blocked; the order is flagged ⚠ for the manager instead.
 * **Payment:** checkout freezes the cart and shows a QR for the exact amount (a real `upi://pay` request
   only when `MERCHANT_UPI_ID` is set). **The QR is not proof of payment.** The manager checks the merchant
   app or receives cash, then presses *Verify payment*. Only then do reserved items become sold (on-hand

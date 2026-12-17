@@ -532,13 +532,8 @@ def make_checkout(cart_id):
             return {'error': 'Scan at least one RFID product first'}, 400
         if cart['order']:
             order = cart['order']
-        elif cart['weight']['status'] == 'mismatch':
-            w = cart['weight']
-            return {'error': f'Weight mismatch: measured {w["measured"]:.0f} g, expected {w["expected"]:.0f} g. '
-                             'Please rescan your items or ask staff.'}, 409
         else:
-            # Not mismatched right now, but still flagged (items just rescanned, or scale moved to another cart).
-            flag = 1 if cart['weight_flag'] else 0
+            flag = 1 if (cart['weight_flag'] or cart['weight']['status'] == 'mismatch') else 0
             order_id = 'SM-' + uuid.uuid4().hex[:10].upper()
             db.execute('INSERT INTO orders(id,cart_id,amount,status,created_at,weight_flag) VALUES(?,?,?,?,?,?)',
                        (order_id, cart_id, cart['total'], 'pending', now(), flag))

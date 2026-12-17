@@ -185,19 +185,6 @@ def main():
         # --- checkout with mismatch flag, QR, verify payment
         customer.bring_to_front()
         customer.click('#checkout-btn')
-        expect(customer.locator('#checkout-error')).to_contain_text('Weight mismatch: measured', timeout=5000)
-        expect(customer.locator('#checkout-modal')).to_be_hidden()
-        step('checkout blocked while the weight does not match')
-        # Staff can move the scale to another cart; the order is then allowed but stays flagged.
-        admin.bring_to_front()
-        admin.select_option('#reader-cart', 'CART-02')
-        admin.click('#reader-form button[type=submit]')
-        toast(admin, 'Reader assigned to CART-02')
-        admin.locator('#demo-follow').check()
-        toast(admin, 'follows expected weight')
-        customer.bring_to_front()
-        expect(customer.locator('#weight-banner')).to_be_hidden(timeout=6000)
-        customer.click('#checkout-btn')
         expect(customer.locator('#checkout-modal')).to_be_visible()
         expect(customer.locator('#payment-amount')).to_have_text('₹115.00')
         expect(customer.locator('#demo-qr-label')).to_be_visible()
@@ -216,10 +203,6 @@ def main():
         customer.click('#payment-close')
         expect(customer.locator('#bill-total')).to_have_text('₹0.00')
         step('manager verified payment; customer saw confirmation')
-        admin.bring_to_front()
-        admin.select_option('#reader-cart', 'CART-01')
-        admin.click('#reader-form button[type=submit]')
-        toast(admin, 'Reader assigned to CART-01')
 
         # --- sold tag: re-activate
         admin.bring_to_front()

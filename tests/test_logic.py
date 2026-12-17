@@ -240,13 +240,8 @@ def test_weight_mismatch_flags_cart_and_order(m):
     assert len(events(m, 'weight_mismatch')) == 1
     m.weight_tick(103)
     assert len(events(m, 'weight_mismatch')) == 1      # alert logged once per mismatch
-    out, code = m.make_checkout('CART-01')             # blocked while the scale shows a mismatch
-    assert code == 409 and 'Weight mismatch' in out['error'] and cart(m)['order'] is None
-    m.cart_changed()                                   # rescanned, still settling: allowed, flagged for the manager
-    out, code = m.make_checkout('CART-01')
+    out, code = m.make_checkout('CART-01')             # not blocked, but flagged for the manager
     assert code == 200 and out['order']['weight_flag'] == 1
-    m.weight_info['status'] = 'mismatch'
-    assert m.make_checkout('CART-01')[1] == 200        # an existing order's QR can always be reopened
     m.clear_cart('CART-01')
     m.scan_tag(RICE_TAG)
     m.scale.demo_grams = 1060
